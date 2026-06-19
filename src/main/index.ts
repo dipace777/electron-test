@@ -1,7 +1,8 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, dialog, type OpenDialogOptions } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { extractMetadataFromFile } from './metadata'
 
 function createWindow(): void {
   // Create the browser window.
@@ -49,8 +50,34 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window)
   })
 
-  // IPC test
-  ipcMain.on('ping', () => console.log('pong'))
+  ipcMain.handle('metadata:choose-file', async (event) => {
+    const browserWindow = BrowserWindow.fromWebContents(event.sender)
+    const dialogOptions: OpenDialogOptions = {
+      properties: ['openFile'],
+      filters: [
+        { name: 'Spreadsheet and CSV', extensions: ['csv', 'tsv', 'xlsx', 'xlsm'] },
+        { name: 'CSV', extensions: ['csv', 'tsv'] },
+        { name: 'Excel Workbook', extensions: ['xlsx', 'xlsm'] }
+      ]
+    }
+    const result = browserWindow
+      ? await dialog.showOpenDialog(browserWindow, dialogOptions)
+      : await dialog.showOpenDialog(dialogOptions)
+
+    if (result.canceled || result.filePaths.length === 0) {
+      return null
+    }
+
+    return extractMetadataFromFile(result.filePaths[0])
+  })
+
+  ipcMain.handle('metadata:extract-file', async (_, filePath) => {
+    if (typeof filePath !== 'string' || filePath.trim() === '') {
+      throw new Error('No readable file path was provided.')
+    }
+
+    return extractMetadataFromFile(filePath)
+  })
 
   createWindow()
 

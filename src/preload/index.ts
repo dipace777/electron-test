@@ -1,8 +1,13 @@
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 
 // Custom APIs for renderer
-const api = {}
+const api = {
+  chooseMetadataFile: () => ipcRenderer.invoke('metadata:choose-file'),
+  extractMetadataFile: (filePath: string) => ipcRenderer.invoke('metadata:extract-file', filePath),
+  getPathForFile: (file: Parameters<typeof webUtils.getPathForFile>[0]) =>
+    webUtils.getPathForFile(file)
+}
 
 // Use `contextBridge` APIs to expose Electron APIs to
 // renderer only if context isolation is enabled, otherwise
